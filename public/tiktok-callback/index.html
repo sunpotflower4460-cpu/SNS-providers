@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>TikTok authorization — Sunpot Poster</title></head>
+<body>
+<h1>TikTok authorization</h1>
+<p id="msg">Reading the authorization code…</p>
+<pre id="code" style="font-size:20px;user-select:all"></pre>
+<script>
+var q = new URLSearchParams(location.search);
+var code = q.get('code');
+if (code) {
+  document.getElementById('msg').textContent = 'Authorization code (copy everything below):';
+  document.getElementById('code').textContent = code;
+} else {
+  document.getElementById('msg').textContent = 'No code in this URL. ' + (q.get('error_description') || q.get('error') || '');
+}
+</script>
+</body>
+</html>
