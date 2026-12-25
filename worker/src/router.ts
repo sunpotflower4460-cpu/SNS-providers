@@ -19,6 +19,7 @@ import { syncSocialInboxIsolated } from './social/inboxSync';
 import { reserveSyncLease, releaseSyncLease } from './syncLease';
 import { completeXOAuth, disconnectXOAuth, parseOAuthIntent, startXOAuth, xOAuthStatus } from './xOAuth';
 import { syncOwnedXData, type XOwnedSyncRequest } from './xOwned';
+import { handleTikTokRequest } from './tiktok';
 
 interface Env extends Omit<HelpEnv, 'DB'> {
   DB: D1Database;
@@ -60,6 +61,9 @@ interface Env extends Omit<HelpEnv, 'DB'> {
   X_INBOUND_SYNC_ENABLED?: string;
   X_INBOUND_READ_USD?: string;
   X_LOOKUP_READ_USD?: string;
+  TIKTOK_CLIENT_KEY?: string;
+  TIKTOK_CLIENT_SECRET?: string;
+  TIKTOK_REDIRECT_URI?: string;
   INSTAGRAM_WEBHOOK_VERIFY_TOKEN?: string;
   INSTAGRAM_APP_SECRET?: string;
   INSTAGRAM_COMMENT_WEBHOOK_CONFIRMED?: string;
@@ -140,6 +144,11 @@ function isRoutedApiPath(pathname: string) {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    // Sunpot Poster (public TikTok service) endpoints are handled first:
+    // they serve arbitrary visitors who connect their own TikTok account,
+    // so they intentionally do not use the single-user sync authorization.
+    const tiktokResponse = await handleTikTokRequest(request, env);
+    if (tiktokResponse) return tiktokResponse;
     if (request.method === 'GET' && url.pathname === '/api/instagram/webhook') {
       return handleInstagramWebhookVerification(request, env);
     }

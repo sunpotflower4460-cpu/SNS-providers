@@ -3,17 +3,61 @@
 <head><meta charset="utf-8"><title>TikTok authorization — Sunpot Poster</title></head>
 <body>
 <h1>TikTok authorization</h1>
-<p id="msg">Reading the authorization code…</p>
+<p id="msg">Connecting your TikTok account…</p>
 <pre id="code" style="font-size:20px;user-select:all"></pre>
+<p id="fallback" hidden>If this page does not continue automatically, copy the code above and
+return to <a href="../poster/">Sunpot Poster</a>.</p>
 <script>
-var q = new URLSearchParams(location.search);
-var code = q.get('code');
-if (code) {
-  document.getElementById('msg').textContent = 'Authorization code (copy everything below):';
-  document.getElementById('code').textContent = code;
-} else {
-  document.getElementById('msg').textContent = 'No code in this URL. ' + (q.get('error_description') || q.get('error') || '');
-}
+(function () {
+  var API_BASE = 'https://social-mission-api.sunpotflower4460.workers.dev';
+  var TOKEN_KEY = 'sunpotPosterTokens';
+  var q = new URLSearchParams(location.search);
+  var msg = document.getElementById('msg');
+  var codeEl = document.getElementById('code');
+  var code = q.get('code');
+
+  if (q.get('error') || q.get('error_description')) {
+    msg.textContent = 'TikTok authorization was not completed: ' +
+      (q.get('error_description') || q.get('error')) +
+      ' You can close this page and try again from Sunpot Poster.';
+    return;
+  }
+  if (!code) {
+    msg.textContent = 'No authorization code in this URL.';
+    return;
+  }
+
+  var expectedState = sessionStorage.getItem('sunpotPosterState');
+  if (expectedState && q.get('state') && q.get('state') !== expectedState) {
+    msg.textContent = 'The authorization response did not match this browser session. ' +
+      'Please return to Sunpot Poster and log in again.';
+    return;
+  }
+
+  fetch(API_BASE + '/api/tiktok/exchange', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ code: code })
+  }).then(function (r) { return r.json(); }).then(function (tokens) {
+    if (tokens && tokens.access_token) {
+      tokens.expires_at = Date.now() + (Number(tokens.expires_in || 86400) * 1000);
+      localStorage.setItem(TOKEN_KEY, JSON.stringify(tokens));
+      msg.textContent = 'Connected. Taking you back to Sunpot Poster…';
+      location.replace('../poster/');
+    } else {
+      msg.textContent = 'The connection could not be completed. ' +
+        ((tokens && (tokens.error_description || tokens.error)) || '') +
+        ' Authorization code (you can copy it and try again from Sunpot Poster):';
+      codeEl.textContent = code;
+      document.getElementById('fallback').hidden = false;
+    }
+  }).catch(function () {
+    msg.textContent = 'The connection could not be completed. ' +
+      'Authorization code (you can copy it and try again from Sunpot Poster):';
+    codeEl.textContent = code;
+    document.getElementById('fallback').hidden = false;
+  });
+})();
 </script>
 </body>
 </html>

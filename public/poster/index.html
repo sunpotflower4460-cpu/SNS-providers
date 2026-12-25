@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunpot Poster — Post videos to your TikTok from your browser</title>
+<meta name="description" content="Sunpot Poster is a free web app for TikTok creators. Connect your own TikTok account and publish videos to it straight from your desktop browser.">
+<style>
+  :root { color-scheme: light dark; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0; line-height: 1.6; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 2rem; margin-bottom: 0.2em; }
+  h2 { margin-top: 2em; font-size: 1.25rem; }
+  .tagline { font-size: 1.1rem; opacity: 0.85; margin-top: 0; }
+  .card { border: 1px solid rgba(128,128,128,0.4); border-radius: 12px; padding: 20px; margin-top: 24px; }
+  button { font-size: 1rem; padding: 10px 18px; border-radius: 8px; border: 0; cursor: pointer; background: #fe2c55; color: #fff; }
+  button.secondary { background: transparent; color: inherit; border: 1px solid rgba(128,128,128,0.6); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  label { display: block; margin-top: 14px; font-weight: 600; }
+  input[type="text"], select, textarea { width: 100%; box-sizing: border-box; padding: 8px; margin-top: 4px; font-size: 1rem; }
+  .row { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+  .muted { opacity: 0.75; font-size: 0.95rem; }
+  #status { white-space: pre-wrap; margin-top: 16px; }
+  footer { margin-top: 48px; font-size: 0.9rem; opacity: 0.8; }
+  img.avatar { width: 48px; height: 48px; border-radius: 50%; vertical-align: middle; margin-right: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sunpot Poster</h1>
+  <p class="tagline">Post videos to your own TikTok account, straight from your browser.</p>
+
+  <p>Sunpot Poster is a free web app for TikTok creators. If you make videos on a
+  computer — editing on a desktop, rendering from a tool, or working with files that
+  are not on your phone — you can publish them to TikTok without moving them to a
+  phone first. Anyone with a TikTok account can use it: there is no sign-up with us,
+  no account to create here, and nothing to install.</p>
+
+  <h2>How it works</h2>
+  <ol>
+    <li><strong>Log in with TikTok.</strong> You are sent to TikTok's own authorization
+    page and approve Sunpot Poster there. We never see your TikTok password.</li>
+    <li><strong>Pick a video.</strong> Choose a video file from your computer, add a
+    caption, and choose who can see it.</li>
+    <li><strong>Post.</strong> The video is uploaded and published to your TikTok
+    account through TikTok's official Content Posting API.</li>
+  </ol>
+  <p>Your TikTok access tokens are stored only in your own browser, on your own
+  device. Sunpot Poster has no user database and does not keep your tokens, your
+  videos, or your personal data on its servers. Video files travel from your browser
+  directly to TikTok's upload servers. See the <a href="../privacy.html">Privacy Policy</a>
+  for the details, and the <a href="../terms.html">Terms of Service</a> for the rules.</p>
+
+  <div class="card" id="app">
+    <div id="signedOut">
+      <p><strong>Step 1 — Connect your TikTok account</strong></p>
+      <button id="loginButton" disabled>Log in with TikTok</button>
+      <p class="muted" id="configNote">Checking service status…</p>
+    </div>
+
+    <div id="signedIn" hidden>
+      <p><strong>Connected TikTok account</strong></p>
+      <p id="accountLine"></p>
+      <button class="secondary" id="disconnectButton">Disconnect</button>
+
+      <form id="postForm">
+        <label for="videoFile">Video file</label>
+        <input type="file" id="videoFile" accept="video/*" required>
+        <label for="title">Caption / title</label>
+        <textarea id="title" rows="3" maxlength="2200" required></textarea>
+        <label for="privacy">Who can see this post</label>
+        <select id="privacy"></select>
+        <div class="row" style="margin-top:12px">
+          <label style="font-weight:400"><input type="checkbox" id="disableComment"> Turn off comments</label>
+          <label style="font-weight:400"><input type="checkbox" id="disableDuet"> Turn off Duet</label>
+          <label style="font-weight:400"><input type="checkbox" id="disableStitch"> Turn off Stitch</label>
+        </div>
+        <p style="margin-top:18px"><button type="submit" id="postButton">Post to TikTok</button></p>
+      </form>
+    </div>
+    <p id="status" role="status"></p>
+  </div>
+
+  <h2>Good to know</h2>
+  <ul>
+    <li>Sunpot Poster only posts when you press the Post button. It never posts on
+    its own, and it cannot read your messages or manage your account.</li>
+    <li>Posting limits, privacy options, and availability follow your TikTok
+    account's own settings and TikTok's rules.</li>
+    <li>You can disconnect at any time with the button above, and you can also revoke
+    Sunpot Poster's access in your TikTok settings.</li>
+  </ul>
+
+  <footer>
+    <p>Sunpot Poster is an independent tool and is not affiliated with TikTok or
+    ByteDance. Operated by Sunpot. Contact: forestinfarm@outlook.jp ·
+    <a href="../terms.html">Terms of Service</a> · <a href="../privacy.html">Privacy Policy</a></p>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var API_BASE = 'https://social-mission-api.sunpotflower4460.workers.dev';
+  var TOKEN_KEY = 'sunpotPosterTokens';
+  var statusEl = document.getElementById('status');
+  var loginButton = document.getElementById('loginButton');
+  var configNote = document.getElementById('configNote');
+  var signedOut = document.getElementById('signedOut');
+  var signedIn = document.getElementById('signedIn');
+  var config = null;
+
+  function setStatus(text) { statusEl.textContent = text; }
+
+  function loadTokens() {
+    try {
+      var raw = localStorage.getItem(TOKEN_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+  function saveTokens(tokens) {
+    tokens.expires_at = Date.now() + (Number(tokens.expires_in || 86400) * 1000);
+    localStorage.setItem(TOKEN_KEY, JSON.stringify(tokens));
+  }
+  function clearTokens() { localStorage.removeItem(TOKEN_KEY); }
+
+  function api(path, body) {
+    return fetch(API_BASE + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body || {})
+    }).then(function (r) { return r.json(); });
+  }
+
+  function refreshIfNeeded() {
+    var tokens = loadTokens();
+    if (!tokens) return Promise.reject(new Error('Not connected.'));
+    if (Date.now() < tokens.expires_at - 5 * 60 * 1000) return Promise.resolve(tokens);
+    return api('/api/tiktok/refresh', { refreshToken: tokens.refresh_token }).then(function (out) {
+      if (!out.access_token) throw new Error('Your TikTok session expired. Please log in again.');
+      out.refresh_token = out.refresh_token || tokens.refresh_token;
+      out.open_id = out.open_id || tokens.open_id;
+      saveTokens(out);
+      return out;
+    });
+  }
+
+  function showSignedOut(message) {
+    signedIn.hidden = true;
+    signedOut.hidden = false;
+    if (message) setStatus(message);
+  }
+
+  function showAccount(creator) {
+    signedOut.hidden = true;
+    signedIn.hidden = false;
+    var line = document.getElementById('accountLine');
+    line.textContent = '';
+    if (creator.creator_avatar_url) {
+      var img = document.createElement('img');
+      img.className = 'avatar';
+      img.src = creator.creator_avatar_url;
+      img.alt = '';
+      line.appendChild(img);
+    }
+    var name = creator.creator_nickname || creator.creator_username || 'Your TikTok account';
+    line.appendChild(document.createTextNode(name + (creator.creator_username ? ' (@' + creator.creator_username + ')' : '')));
+    var select = document.getElementById('privacy');
+    select.innerHTML = '';
+    (creator.privacy_level_options || ['SELF_ONLY']).forEach(function (option) {
+      var opt = document.createElement('option');
+      opt.value = option;
+      opt.textContent = option;
+      select.appendChild(opt);
+    });
+    document.getElementById('disableComment').disabled = !!creator.comment_disabled;
+    document.getElementById('disableDuet').disabled = !!creator.duet_disabled;
+    document.getElementById('disableStitch').disabled = !!creator.stitch_disabled;
+  }
+
+  function loadCreatorInfo() {
+    return refreshIfNeeded().then(function (tokens) {
+      return api('/api/tiktok/creator-info', { accessToken: tokens.access_token });
+    }).then(function (out) {
+      if (out && out.data && out.data.creator_info) {
+        showAccount(out.data.creator_info);
+        setStatus('');
+      } else {
+        clearTokens();
+        showSignedOut('Your TikTok connection could not be verified. Please log in again.');
+      }
+    }).catch(function (err) {
+      clearTokens();
+      showSignedOut(err.message || 'Please log in again.');
+    });
+  }
+
+  fetch(API_BASE + '/api/tiktok/config').then(function (r) { return r.json(); }).then(function (cfg) {
+    config = cfg;
+    if (cfg && cfg.configured) {
+      loginButton.disabled = false;
+      configNote.textContent = 'You will be sent to TikTok to approve access. Sunpot Poster can then publish videos to your account when you ask it to.';
+    } else {
+      configNote.textContent = 'The service is being set up right now. Please check back soon.';
+    }
+  }).catch(function () {
+    configNote.textContent = 'The service could not be reached. Please try again later.';
+  });
+
+  loginButton.addEventListener('click', function () {
+    if (!config || !config.configured) return;
+    var state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    sessionStorage.setItem('sunpotPosterState', state);
+    var q = new URLSearchParams({
+      client_key: config.clientKey,
+      scope: config.scopes,
+      response_type: 'code',
+      redirect_uri: config.redirectUri,
+      state: state
+    });
+    location.href = 'https://www.tiktok.com/v2/auth/authorize/?' + q.toString();
+  });
+
+  document.getElementById('disconnectButton').addEventListener('click', function () {
+    clearTokens();
+    showSignedOut('Disconnected. Your tokens were removed from this browser. You can also revoke access in your TikTok settings.');
+  });
+
+  document.getElementById('postForm').addEventListener('submit', function (event) {
+    event.preventDefault();
+    var fileInput = document.getElementById('videoFile');
+    var file = fileInput.files && fileInput.files[0];
+    var title = document.getElementById('title').value.trim();
+    if (!file) { setStatus('Please choose a video file.'); return; }
+    if (!title) { setStatus('Please add a caption.'); return; }
+    var postButton = document.getElementById('postButton');
+    postButton.disabled = true;
+    setStatus('Preparing your post…');
+
+    refreshIfNeeded().then(function (tokens) {
+      var size = file.size;
+      var chunkSize, totalChunks;
+      if (size <= 64 * 1024 * 1024) { chunkSize = size; totalChunks = 1; }
+      else { chunkSize = 10 * 1024 * 1024; totalChunks = Math.ceil(size / chunkSize); }
+      return api('/api/tiktok/init', {
+        accessToken: tokens.access_token,
+        postInfo: {
+          title: title,
+          privacy_level: document.getElementById('privacy').value,
+          disable_comment: document.getElementById('disableComment').checked,
+          disable_duet: document.getElementById('disableDuet').checked,
+          disable_stitch: document.getElementById('disableStitch').checked
+        },
+        sourceInfo: { source: 'FILE_UPLOAD', video_size: size, chunk_size: chunkSize, total_chunk_count: totalChunks }
+      }).then(function (init) {
+        var data = init && init.data;
+        if (!data || !data.publish_id || !data.upload_url) {
+          throw new Error('TikTok did not accept the post. ' + ((init && init.error && init.error.message) || ''));
+        }
+        setStatus('Uploading your video…');
+        var chain = Promise.resolve();
+        for (var i = 0; i < totalChunks; i++) {
+          (function (index) {
+            var start = index * chunkSize;
+            var end = Math.min(start + chunkSize, size);
+            chain = chain.then(function () {
+              return fetch(data.upload_url, {
+                method: 'PUT',
+                headers: {
+                  'Content-Type': 'video/mp4',
+                  'Content-Length': String(end - start),
+                  'Content-Range': 'bytes ' + start + '-' + (end - 1) + '/' + size
+                },
+                body: file.slice(start, end)
+              }).then(function (r) {
+                if (!r.ok && r.status !== 201) throw new Error('Upload failed at part ' + (index + 1) + '.');
+                setStatus('Uploading your video… part ' + (index + 1) + ' of ' + totalChunks + ' done.');
+              });
+            });
+          })(i);
+        }
+        return chain.then(function () { return data.publish_id; });
+      });
+    }).then(function (publishId) {
+      setStatus('Uploaded. TikTok is processing your post…');
+      var attempts = 0;
+      var timer = setInterval(function () {
+        attempts += 1;
+        refreshIfNeeded().then(function (tokens) {
+          return api('/api/tiktok/status', { accessToken: tokens.access_token, publishId: publishId });
+        }).then(function (out) {
+          var status = out && out.data && out.data.status;
+          if (status === 'PUBLISH_COMPLETE') {
+            clearInterval(timer);
+            setStatus('Done! Your video has been published to your TikTok account.');
+            postButton.disabled = false;
+          } else if (status === 'FAILED') {
+            clearInterval(timer);
+            setStatus('TikTok could not publish the video. ' + ((out.data && out.data.fail_reason) || ''));
+            postButton.disabled = false;
+          } else if (attempts >= 24) {
+            clearInterval(timer);
+            setStatus('TikTok is still processing your post. Please check your TikTok account in a little while.');
+            postButton.disabled = false;
+          }
+        }).catch(function () { /* keep polling */ });
+      }, 5000);
+    }).catch(function (err) {
+      setStatus(err.message || 'Something went wrong. Please try again.');
+      postButton.disabled = false;
+    });
+  });
+
+  if (loadTokens()) { loadCreatorInfo(); }
+})();
+</script>
+</body>
+</html>

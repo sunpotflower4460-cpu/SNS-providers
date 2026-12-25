@@ -3,9 +3,45 @@
 <head><meta charset="utf-8"><title>Privacy Policy — Sunpot Poster</title></head>
 <body>
 <h1>Privacy Policy — Sunpot Poster</h1>
-<p>Sunpot Poster is a personal tool used by its operator, Yoshiro Ueki, solely to publish his own original videos to his own TikTok accounts.</p>
-<p>The tool stores OAuth access and refresh tokens for the operator's own TikTok accounts on the operator's own computer, only so the operator does not have to log in for every post. It does not collect, store, or share any other person's personal data. It does not use cookies, analytics, or advertising.</p>
+<p>Sunpot Poster is a free web service, open to the public, that lets any TikTok user
+publish videos to their own TikTok account from a web browser. This policy explains
+what happens to your information when you use it. In short: Sunpot Poster has no user
+accounts and no user database, and your tokens and videos are not stored on our servers.</p>
+<h2>What Sunpot Poster accesses, and why</h2>
+<p>When you choose to connect your TikTok account, TikTok asks you to approve three
+permissions (scopes):</p>
+<ul>
+<li><strong>user.info.basic</strong> — basic profile information. Sunpot Poster uses
+TikTok's creator-info endpoint to show you which account you are connected as, and
+which privacy options and interaction settings your account allows, so the posting
+form can offer only valid choices.</li>
+<li><strong>video.upload</strong> and <strong>video.publish</strong> — used only to
+upload the video file you select and publish it to your own TikTok account, when you
+press the Post button.</li>
+</ul>
+<h2>Where your tokens live</h2>
+<p>After you approve access, TikTok issues an access token and a refresh token for your
+account. Those tokens are stored only in your own browser's local storage, on your own
+device. Our relay server exchanges the one-time authorization code for tokens (this step
+needs the app's client secret, which cannot safely live in a web page) and passes the
+tokens straight back to your browser. After that, when the app calls TikTok on your
+behalf, your browser sends your access token to our relay server, which forwards the
+request to TikTok and returns the response. Tokens are never written to a database,
+never logged, and never shared with anyone.</p>
+<h2>Your videos</h2>
+<p>Video files are uploaded from your browser directly to TikTok's upload servers.
+They do not pass through, and are never stored on, our servers. Our relay only handles
+the small text requests around the upload: starting the upload (which includes your
+caption, privacy choice, and the file size) and checking its status.</p>
+<h2>What we do not do</h2>
+<p>Sunpot Poster does not use cookies, analytics, or advertising. It does not collect,
+sell, or share personal data, and it does not keep a copy of your profile information,
+captions, or videos after your browser session with TikTok ends.</p>
+<h2>Disconnecting</h2>
+<p>The Disconnect button in Sunpot Poster deletes your tokens from your browser
+immediately. You can also revoke Sunpot Poster's access at any time in your TikTok
+settings, under your authorized apps.</p>
 <p>Contact: forestinfarm@outlook.jp</p>
-<p>Last updated: November 25, 2026</p>
+<p>Last updated: December 25, 2026</p>
 </body>
 </html>
